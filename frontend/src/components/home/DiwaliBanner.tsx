@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, Dimensions } from 'react-native';
-import { Image } from 'expo-image';
+import { Image, type ImageLoadEventData } from 'expo-image';
 import { useHomeScreenImages } from '@/context/HomeScreenImagesContext';
 import {
   resolveHomeScreenAltText,
@@ -15,19 +15,45 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const HORIZONTAL_PADDING = spacing.xl;
 const BANNER_WIDTH = SCREEN_WIDTH - HORIZONTAL_PADDING * 2;
 const DEFAULT_BANNER_ASPECT = 2.15;
+const MIN_BANNER_ASPECT = 1.2;
+const MAX_BANNER_ASPECT = 4;
 
 const DiwaliBanner = () => {
   const { getImage } = useHomeScreenImages();
   const remote = getImage('festive_banner');
+  const [measuredAspect, setMeasuredAspect] = useState<number | null>(null);
 
   const source = useMemo(
     () => resolveHomeScreenImageSource('festive_banner', remote),
     [remote],
   );
-  const aspectRatio = useMemo(
-    () => resolveHomeScreenAspectRatio('festive_banner', remote) ?? DEFAULT_BANNER_ASPECT,
-    [remote],
-  );
+  const recyclingKey =
+    typeof source === 'object' && 'uri' in source ? source.uri : 'festive_banner_local';
+
+  useEffect(() => {
+    setMeasuredAspect(null);
+  }, [recyclingKey]);
+
+  const handleLoad = useCallback((event: ImageLoadEventData) => {
+    const { width, height } = event.source;
+    if (width > 0 && height > 0) {
+      const ratio = width / height;
+      const clamped = Math.min(Math.max(ratio, MIN_BANNER_ASPECT), MAX_BANNER_ASPECT);
+      setMeasuredAspect(clamped);
+    }
+  }, []);
+
+  const aspectRatio = useMemo(() => {
+    if (typeof remote?.aspectRatio === 'number' && remote.aspectRatio > 0) {
+      return remote.aspectRatio;
+    }
+    return (
+      measuredAspect ??
+      resolveHomeScreenAspectRatio('festive_banner', remote) ??
+      DEFAULT_BANNER_ASPECT
+    );
+  }, [remote, measuredAspect]);
+
   const accessibilityLabel = useMemo(
     () =>
       resolveHomeScreenAltText(
@@ -45,9 +71,8 @@ const DiwaliBanner = () => {
           source={source}
           style={styles.image}
           contentFit="cover"
-          recyclingKey={
-            typeof source === 'object' && 'uri' in source ? source.uri : 'festive_banner_local'
-          }
+          onLoad={handleLoad}
+          recyclingKey={recyclingKey}
           accessibilityRole="image"
           accessibilityLabel={accessibilityLabel}
         />
@@ -67,7 +92,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderRadius: borderRadius.xl,
     overflow: 'hidden',
-    backgroundColor: '#F3E8D8',
+    backgroundColor: 'transparent',
   },
   image: {
     width: '100%',
