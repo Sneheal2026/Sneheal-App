@@ -342,7 +342,13 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
     <View style={styles.container}>
       <GestureDetector gesture={panGesture}>
         <View style={[styles.bannerFrame, { aspectRatio }]}>
-          <Animated.View style={[styles.track, trackStyle]}>
+          <Animated.View
+            style={[
+              styles.track,
+              { width: loopSlides.length * BANNER_WIDTH },
+              trackStyle,
+            ]}
+          >
             {loopSlides.map((slide, index) => (
               <View key={`${slide.key}-${index}`} style={styles.slide}>
                 <Image
@@ -406,6 +412,7 @@ const styles = StyleSheet.create({
   slide: {
     width: BANNER_WIDTH,
     height: '100%',
+    flexShrink: 0,
   },
   image: {
     width: '100%',

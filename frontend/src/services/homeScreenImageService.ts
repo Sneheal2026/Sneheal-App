@@ -6,5 +6,6 @@ export const fetchHomeScreenImages = async (): Promise<ApiHomeScreenImagesPayloa
   return {
     updatedAt: data?.updatedAt ?? null,
     images: data?.images ?? {},
+    banners: Array.isArray(data?.banners) ? data.banners : [],
   };
 };
