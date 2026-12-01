@@ -34,6 +34,7 @@ const SQL_FILES = [
   '023_order_prescriptions.sql',
   '024_user_push_token.sql',
   '025_order_prescription_mode.sql',
+  '026_home_banners.sql',
 ];
 
 const splitStatements = (sql) =>

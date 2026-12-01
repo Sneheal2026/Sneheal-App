@@ -11,12 +11,14 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { Image } from 'expo-image';
 import { fetchHomeScreenImages } from '@/services/homeScreenImageService';
 import type {
+  HomeScreenBannerEntry,
   HomeScreenImageType,
   HomeScreenImagesMap,
 } from '@/types/homeScreenImages.types';
 
 type HomeScreenImagesContextValue = {
   images: HomeScreenImagesMap;
+  banners: HomeScreenBannerEntry[];
   getImage: (type: HomeScreenImageType) => HomeScreenImagesMap[HomeScreenImageType];
 };
 
@@ -27,29 +29,67 @@ const HomeScreenImagesContext = createContext<HomeScreenImagesContextValue | nul
 const STALE_AFTER_MS = 60 * 60 * 1000;
 const ERROR_BACKOFF_MS = 15 * 60 * 1000;
 
+const isValidRemoteUrl = (url?: string | null): url is string => {
+  const trimmed = typeof url === 'string' ? url.trim() : '';
+  return trimmed.length > 0 && /^https:\/\//i.test(trimmed);
+};
+
+const resolveBannersFromPayload = (
+  images: HomeScreenImagesMap,
+  rawBanners?: HomeScreenBannerEntry[],
+): HomeScreenBannerEntry[] => {
+  if (Array.isArray(rawBanners) && rawBanners.length > 0) {
+    const valid = rawBanners.filter((b) => isValidRemoteUrl(b?.imageUrl));
+    if (valid.length > 0) {
+      return valid;
+    }
+  }
+
+  const legacy = images.festive_banner;
+  if (legacy && isValidRemoteUrl(legacy.imageUrl)) {
+    return [{ id: 'festive_banner', ...legacy, actionUrl: null }];
+  }
+
+  return [];
+};
+
 export const HomeScreenImagesProvider = ({
   children,
 }: {
   children: React.ReactNode;
 }) => {
   const [images, setImages] = useState<HomeScreenImagesMap>({});
+  const [banners, setBanners] = useState<HomeScreenBannerEntry[]>([]);
   const lastFetchedAt = useRef(0);
   const backoffUntil = useRef(0);
   const fetchInFlight = useRef<Promise<void> | null>(null);
   const hasLoadedOnce = useRef(false);
   const appState = useRef<AppStateStatus>(AppState.currentState);
 
-  const prefetchRemoteImages = useCallback((next: HomeScreenImagesMap) => {
-    const urls = Object.values(next)
-      .map((entry) => entry?.imageUrl?.trim())
-      .filter((url): url is string => Boolean(url && /^https:\/\//i.test(url)));
+  const prefetchRemoteImages = useCallback(
+    (nextImages: HomeScreenImagesMap, nextBanners: HomeScreenBannerEntry[]) => {
+      const urlSet = new Set<string>();
+      for (const entry of Object.values(nextImages)) {
+        if (isValidRemoteUrl(entry?.imageUrl)) {
+          urlSet.add(entry.imageUrl.trim());
+        }
+      }
+      for (const banner of nextBanners) {
+        if (isValidRemoteUrl(banner?.imageUrl)) {
+          urlSet.add(banner.imageUrl.trim());
+        }
+      }
 
-    if (urls.length === 0) {
-      return;
-    }
+      if (urlSet.size === 0) {
+        return;
+      }
 
-    void Promise.all(urls.map((uri) => Image.prefetch(uri))).catch(() => {});
-  }, []);
+      void Promise.all(Array.from(urlSet).map((uri) => Image.prefetch(uri))).catch(
+        () => {},
+      );
+    },
+    [],
+  );
 
   const loadImages = useCallback(async (reason: 'mount' | 'resume') => {
     const now = Date.now();
@@ -75,11 +115,14 @@ export const HomeScreenImagesProvider = ({
     const run = (async () => {
       try {
         const payload = await fetchHomeScreenImages();
-        setImages(payload.images ?? {});
+        const nextImages = payload.images ?? {};
+        const nextBanners = resolveBannersFromPayload(nextImages, payload.banners);
+        setImages(nextImages);
+        setBanners(nextBanners);
         lastFetchedAt.current = Date.now();
         backoffUntil.current = 0;
         hasLoadedOnce.current = true;
-        prefetchRemoteImages(payload.images ?? {});
+        prefetchRemoteImages(nextImages, nextBanners);
       } catch {
         backoffUntil.current = Date.now() + ERROR_BACKOFF_MS;
       }
@@ -114,9 +157,10 @@ export const HomeScreenImagesProvider = ({
   const value = useMemo<HomeScreenImagesContextValue>(
     () => ({
       images,
+      banners,
       getImage: (type) => images[type],
     }),
-    [images],
+    [images, banners],
   );
 
   return (

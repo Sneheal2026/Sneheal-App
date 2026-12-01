@@ -13,6 +13,11 @@ export type HomeScreenImageEntry = {
   altText: string;
 };
 
+export type HomeScreenBannerEntry = HomeScreenImageEntry & {
+  id: string | number;
+  actionUrl?: string | null;
+};
+
 export type HomeScreenImagesMap = Partial<
   Record<HomeScreenImageType, HomeScreenImageEntry>
 >;
@@ -20,4 +25,5 @@ export type HomeScreenImagesMap = Partial<
 export type ApiHomeScreenImagesPayload = {
   updatedAt: string | null;
   images: HomeScreenImagesMap;
+  banners?: HomeScreenBannerEntry[];
 };

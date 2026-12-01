@@ -435,7 +435,7 @@ const HomeScreen = () => {
           </View>
 
           <View style={styles.contentSection}>
-            <DiwaliBanner />
+            <DiwaliBanner isScrolling={isScrolling} />
             <CategoriesGrid onPressCategory={handleOpenCategory} />
             <PromoBanner isScrolling={isScrolling} />
             <FeaturedProducts

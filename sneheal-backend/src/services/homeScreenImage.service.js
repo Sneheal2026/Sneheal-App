@@ -11,39 +11,71 @@ const isSafeImageUrl = (url) => {
   }
 };
 
+const normalizeAspectRatio = (value) =>
+  value != null && Number.isFinite(value) && value > 0 ? value : null;
+
+const trackLatestUpdatedAt = (current, rowUpdatedAt) => {
+  if (!rowUpdatedAt) return current;
+  const iso = new Date(rowUpdatedAt).toISOString();
+  return !current || iso > current ? iso : current;
+};
+
 const listForHome = async () => {
-  const rows = await homeScreenImageRepo.findActive();
+  const [imageRows, bannerRows] = await Promise.all([
+    homeScreenImageRepo.findActive(),
+    homeScreenImageRepo.findActiveBanners().catch((err) => {
+      // Keep /api/home/images working even if home_banners hasn't been migrated yet
+      if (err && err.code === 'ER_NO_SUCH_TABLE') return [];
+      throw err;
+    }),
+  ]);
+
   const images = {};
+  const banners = [];
   let updatedAt = null;
 
-  for (const row of rows) {
+  for (const row of imageRows) {
     const mapped = homeScreenImageRepo.mapRow(row);
     if (!isSafeImageUrl(mapped.imageUrl)) {
       continue;
     }
 
-    const aspectRatio =
-      mapped.aspectRatio != null &&
-      Number.isFinite(mapped.aspectRatio) &&
-      mapped.aspectRatio > 0
-        ? mapped.aspectRatio
-        : null;
-
     images[mapped.imageType] = {
       imageUrl: mapped.imageUrl,
-      aspectRatio,
+      aspectRatio: normalizeAspectRatio(mapped.aspectRatio),
       altText: mapped.altText,
     };
 
-    if (row.updated_at) {
-      const rowUpdated = new Date(row.updated_at).toISOString();
-      if (!updatedAt || rowUpdated > updatedAt) {
-        updatedAt = rowUpdated;
-      }
-    }
+    updatedAt = trackLatestUpdatedAt(updatedAt, row.updated_at);
   }
 
-  return { updatedAt, images };
+  for (const row of bannerRows) {
+    const mapped = homeScreenImageRepo.mapBannerRow(row);
+    if (!isSafeImageUrl(mapped.imageUrl)) {
+      continue;
+    }
+
+    banners.push({
+      id: mapped.id,
+      imageUrl: mapped.imageUrl,
+      aspectRatio: normalizeAspectRatio(mapped.aspectRatio),
+      altText: mapped.altText,
+      actionUrl: mapped.actionUrl,
+    });
+
+    updatedAt = trackLatestUpdatedAt(updatedAt, row.updated_at);
+  }
+
+  // Fallback to legacy festive_banner if home_banners has no active rows
+  if (banners.length === 0 && images.festive_banner) {
+    banners.push({
+      id: 'festive_banner',
+      ...images.festive_banner,
+      actionUrl: null,
+    });
+  }
+
+  return { updatedAt, images, banners };
 };
 
 module.exports = { listForHome };

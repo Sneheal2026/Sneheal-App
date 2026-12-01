@@ -8,7 +8,7 @@ const router = express.Router();
  * @swagger
  * /api/home/images:
  *   get:
- *     summary: Remote CDN URLs for Home festive decorations
+ *     summary: Remote CDN URLs for Home festive decorations and sliding banners
  *     tags: [Home]
  *     responses:
  *       200:
