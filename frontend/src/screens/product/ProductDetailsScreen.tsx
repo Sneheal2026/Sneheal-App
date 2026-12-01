@@ -245,7 +245,7 @@ const ProductDetailsScreen = () => {
               </View>
             ) : null}
 
-            {/* Manufacturer & Distributor */}
+            {/* Manufacturer */}
             <View style={styles.mfrRow}>
               <Ionicons
                 name="business-outline"
@@ -254,7 +254,6 @@ const ProductDetailsScreen = () => {
               />
               <Text style={[styles.mfr, { color: colors.textSecondary }]}>
                 By <Text style={styles.mfrBold}>{medicine.manufacturer}</Text>
-                {medicine.distributorName ? ` • ${medicine.distributorName}` : ''}
               </Text>
             </View>
 
