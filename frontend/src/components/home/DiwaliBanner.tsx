@@ -3,7 +3,6 @@ import {
   View,
   StyleSheet,
   Dimensions,
-  Pressable,
   type ImageSourcePropType,
 } from 'react-native';
 import { Image, type ImageLoadEventData } from 'expo-image';
@@ -17,7 +16,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useHomeScreenImages } from '@/context/HomeScreenImagesContext';
-import { useTheme } from '@/hooks/useTheme';
 import {
   resolveHomeScreenAltText,
   resolveHomeScreenAspectRatio,
@@ -34,9 +32,11 @@ const DEFAULT_BANNER_ASPECT = 2.15;
 const MIN_BANNER_ASPECT = 1.2;
 const MAX_BANNER_ASPECT = 4;
 
-const AUTO_PLAY_MS = 3800;
-const SCROLL_DURATION = 850;
-const SMOOTH_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+const AUTO_PLAY_MS = 4500;
+const AUTO_SCROLL_DURATION = 1400;
+const AUTO_SMOOTH_EASING = Easing.bezier(0.45, 0, 0.25, 1);
+const SNAP_DURATION = 650;
+const SNAP_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 const VELOCITY_THRESHOLD = 450;
 const DEFAULT_BANNER_ALT = 'Diwali Health Fest — flat 25 percent off on medicines';
 
@@ -53,11 +53,9 @@ interface DiwaliBannerProps {
 }
 
 const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
-  const { colors } = useTheme();
   const { banners, getImage } = useHomeScreenImages();
   const remote = getImage('festive_banner');
   const [measuredAspect, setMeasuredAspect] = useState<number | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
 
   const visualIndexRef = useRef(0);
   const isAnimatingRef = useRef(false);
@@ -157,7 +155,6 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
     (index: number) => {
       visualIndexRef.current = index;
       isAnimatingRef.current = false;
-      setActiveIndex(index);
       scheduleAutoPlay();
     },
     [scheduleAutoPlay],
@@ -177,13 +174,12 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
 
       isAnimatingRef.current = true;
       clearTimer();
-      setActiveIndex(clamped);
 
       translateX.value = withTiming(
         -clamped * BANNER_WIDTH,
         {
-          duration: SCROLL_DURATION,
-          easing: SMOOTH_EASING,
+          duration: SNAP_DURATION,
+          easing: SNAP_EASING,
         },
         (finished) => {
           'worklet';
@@ -253,15 +249,12 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
 
     const fromIndex = visualIndexRef.current;
     const nextVisual = fromIndex + 1;
-    const previewIndex = nextVisual >= slideCount ? 0 : nextVisual;
-
-    setActiveIndex(previewIndex);
 
     translateX.value = withTiming(
       -nextVisual * BANNER_WIDTH,
       {
-        duration: SCROLL_DURATION,
-        easing: SMOOTH_EASING,
+        duration: AUTO_SCROLL_DURATION,
+        easing: AUTO_SMOOTH_EASING,
       },
       (finished) => {
         'worklet';
@@ -282,16 +275,6 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
 
   advanceForwardRef.current = advanceForward;
 
-  const goToSlide = useCallback(
-    (targetIndex: number) => {
-      if (!isCarousel || isAnimatingRef.current || targetIndex === visualIndexRef.current) {
-        return;
-      }
-      snapToIndex(targetIndex);
-    },
-    [isCarousel, snapToIndex],
-  );
-
   // Reset carousel position cleanly whenever remote banner list changes
   useEffect(() => {
     clearTimer();
@@ -299,7 +282,6 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
     translateX.value = 0;
     visualIndexRef.current = 0;
     isAnimatingRef.current = false;
-    setActiveIndex(0);
   }, [slidesSignature, clearTimer, translateX]);
 
   useEffect(() => {
@@ -365,29 +347,6 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
           </Animated.View>
         </View>
       </GestureDetector>
-
-      <View style={styles.dotsRow}>
-        {slides.map((slide, index) => {
-          const isActive = index === activeIndex;
-          return (
-            <Pressable
-              key={slide.key}
-              onPress={() => goToSlide(index)}
-              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-              accessibilityRole="button"
-              accessibilityLabel={`Show banner ${index + 1} of ${slideCount}`}
-            >
-              <View
-                style={[
-                  styles.dot,
-                  { backgroundColor: colors.border },
-                  isActive && [styles.dotActive, { backgroundColor: colors.primary }],
-                ]}
-              />
-            </Pressable>
-          );
-        })}
-      </View>
     </View>
   );
 };
@@ -417,21 +376,6 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
-  },
-  dotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    marginTop: spacing.xs,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 1.5,
-  },
-  dotActive: {
-    width: 18,
   },
 });
 
