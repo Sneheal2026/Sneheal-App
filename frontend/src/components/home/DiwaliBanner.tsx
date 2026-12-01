@@ -309,7 +309,7 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
           <Image
             source={single.source}
             style={styles.image}
-            contentFit="cover"
+            contentFit="contain"
             onLoad={handleFirstLoad}
             recyclingKey={single.recyclingKey}
             accessibilityRole="image"
@@ -336,7 +336,7 @@ const DiwaliBanner = ({ isScrolling = false }: DiwaliBannerProps) => {
                 <Image
                   source={slide.source}
                   style={styles.image}
-                  contentFit="cover"
+                  contentFit="contain"
                   onLoad={index === 0 ? handleFirstLoad : undefined}
                   recyclingKey={slide.recyclingKey}
                   accessibilityRole="image"
